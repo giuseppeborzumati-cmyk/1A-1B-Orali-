@@ -1,0 +1,1202 @@
+
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Dinamico a Coppie</title>
+    <!-- Caricamento di Tailwind CSS per uno stile moderno e pulito -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Utilizzo di un font moderno e leggibile come Inter */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        /* Piccola animazione per l'accordion */
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+        .accordion-content.open {
+            max-height: 500px; /* Valore sufficiente per contenere il testo */
+        }
+        /* Stile per la pagina del quiz quando è attiva */
+        #quiz-page {
+            transition: opacity 0.3s ease-in-out;
+        }
+
+        /* --- STILI PER LA STAMPA (PDF) --- */
+        @media print {
+            body {
+                font-family: 'Inter', sans-serif;
+                background-color: #ffffff;
+                color: #000000;
+            }
+            /* Nasconde l'intera app di interfaccia */
+            #app-container {
+                display: none !important;
+            }
+            /* Mostra solo il contenitore del report */
+            #print-report-container {
+                display: block !important;
+                margin: 0;
+                padding: 0;
+            }
+            /* Stili per il report stampabile */
+            #print-report {
+                margin: 20px;
+                padding: 20px;
+                border: 1px solid #ccc;
+                border-radius: 8px;
+            }
+            #print-report h1 {
+                font-size: 24px;
+                font-weight: 700;
+                color: #333;
+                border-bottom: 2px solid #333;
+                padding-bottom: 10px;
+                margin-bottom: 20px;
+            }
+            #print-report h2 {
+                font-size: 18px;
+                font-weight: 600;
+                margin-top: 20px;
+                margin-bottom: 10px;
+            }
+            #print-report p {
+                font-size: 14px;
+                margin-bottom: 5px;
+            }
+            #print-report table {
+                width: 100%;
+                border-collapse: collapse;
+                margin-top: 15px;
+                font-size: 12px;
+            }
+            #print-report th, #print-report td {
+                border: 1px solid #ddd;
+                padding: 8px;
+                text-align: left;
+                vertical-align: top; /* Allinea in alto per risposte lunghe */
+            }
+            #print-report th {
+                background-color: #f4f4f4;
+                font-weight: 600;
+            }
+            #print-report tr:nth-child(even) {
+                background-color: #f9f9f9;
+            }
+            /* Evita interruzioni di pagina sgradevoli */
+            #print-report table, #print-report h1, #print-report h2 {
+                page-break-inside: avoid;
+            }
+            #print-report td:nth-child(3) {
+                /* Larghezza maggiore per il testo della domanda */
+                width: 35%; 
+            }
+             #print-report td:nth-child(5) {
+                /* Larghezza maggiore per la risposta corretta */
+                width: 35%;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div id="app-container" class="max-w-7xl mx-auto p-4 md:p-8">
+
+        <!-- 1. Intestazione dell'Applicazione -->
+        <header class="bg-slate-800 text-white p-6 rounded-xl shadow-lg mb-8">
+            <h1 class="text-3xl font-bold text-center">Gestore Interrogazione Dinamica</h1>
+        </header>
+
+        <!-- ====================================================================== -->
+        <!-- 1. PAGINA HOME (CONFIGURAZIONE E COPPIE)                             -->
+        <!-- ====================================================================== -->
+        <main id="home-page">
+
+            <!-- Spiegazione del Flusso -->
+            <div class="bg-white p-6 rounded-xl shadow-md mb-8 border border-blue-200">
+                <h2 class="text-xl font-semibold text-blue-700 mb-3">Modalità di Svolgimento</h2>
+                <p class="text-gray-600 leading-relaxed">
+                    Benvenuta! Questa applicazione è progettata per un'interrogazione rapida e dinamica in 50 minuti.
+                </p>
+                <ul class="list-decimal list-inside text-gray-600 mt-3 space-y-1">
+                    <li><strong>Registro:</strong> Seleziona le alunne presenti dalla sezione "Registro Classe".</li>
+                    <li><strong>Genera:</strong> Clicca su "Genera Coppie". Se le presenti sono in numero dispari, verrà creato un gruppo da 3.</li>
+                    <li><strong>Quiz:</strong> Clicca "Avvia Quiz" per il gruppo. Si aprirà una pagina con un timer di 5 minuti.</li>
+                    <li><strong>Valutazione:</strong> Appariranno 10 domande divise equamente tra le alunne, a cui risponderanno oralmente.</li>
+                    <li><strong>Termina:</strong> Alla fine del timer o del quiz, torna alla home e procedi con il gruppo successivo.</li>
+                </ul>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-8">
+
+                <!-- Colonna 1: Registro Classe -->
+                <div class="md:col-span-1 bg-white p-6 rounded-xl shadow-lg">
+                    <h2 class="text-2xl font-semibold mb-4 border-b pb-3">1. Registro Classe</h2>
+                    
+                    <!-- NUOVO: Selettore Classe -->
+                    <label for="class-select" class="block text-sm font-medium text-gray-700 mb-2">Seleziona Classe:</label>
+                    <select id="class-select" class="w-full p-2 border border-gray-300 rounded-lg mb-4 bg-white focus:ring-blue-500 focus:border-blue-500">
+                        <option value="1A">Prima A</option>
+                        <option value="1B">Prima B</option>
+                    </select>
+                    <!-- FINE NUOVO -->
+
+                    <div id="roster-list" class="space-y-3 max-h-96 overflow-y-auto pr-2">
+                        <!-- L'elenco delle studentesse verrà inserito qui da JavaScript -->
+                    </div>
+                    <button id="generate-pairs-btn" class="mt-6 w-full bg-blue-600 text-white font-semibold py-3 px-5 rounded-lg shadow-md hover:bg-blue-700 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50">
+                        Genera Coppie
+                    </button>
+                </div>
+
+                <!-- Colonna 2: Coppie e Argomenti -->
+                <div class="md:col-span-2 space-y-8">
+                    
+                    <!-- Sezione Coppie Generate -->
+                    <div class="bg-white p-6 rounded-xl shadow-lg">
+                        <h2 class="text-2xl font-semibold mb-4 border-b pb-3">2. Gruppi Generati</h2>
+                        <div id="pairs-container" class="space-y-4">
+                            <p class="text-gray-500 italic">Seleziona le studentesse presenti e clicca "Genera Coppie" per iniziare.</p>
+                            <!-- Le coppie generate appariranno qui -->
+                        </div>
+                    </div>
+
+                    <!-- Sezione Argomenti -->
+                    <div class="bg-white p-6 rounded-xl shadow-lg">
+                        <h2 class="text-2xl font-semibold mb-4 border-b pb-3">Argomenti di Studio</h2>
+                        <div id="topics-container" class="space-y-2 max-h-96 overflow-y-auto pr-2">
+                            <!-- Gli argomenti verranno inseriti qui da JavaScript -->
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </main>
+
+        <!-- ====================================================================== -->
+        <!-- 2. PAGINA QUIZ (NASCOSTA DI DEFAULT)                                 -->
+        <!-- ====================================================================== -->
+        <div id="quiz-page" class="hidden">
+            
+            <!-- Intestazione del Quiz -->
+            <div class="bg-white p-6 rounded-xl shadow-lg mb-6 flex flex-col md:flex-row justify-between items-center gap-4">
+                <div>
+                    <h2 id="quiz-pair-title" class="text-3xl font-bold text-blue-700">Quiz per:</h2>
+                    <p class="text-gray-600">Le alunne devono rispondere oralmente. Inserisci un punteggio per ogni domanda.</p>
+                </div>
+                <div class="text-center">
+                    <div class="text-lg font-semibold text-gray-700">Tempo Rimanente</div>
+                    <div id="timer-display" class="text-5xl font-bold text-red-600">05:00</div>
+                </div>
+                <button id="go-home-btn" class="bg-gray-500 text-white font-semibold py-2 px-5 rounded-lg hover:bg-gray-600 transition-all duration-200">
+                    &larr; Torna alla Home
+                </button>
+            </div>
+
+            <!-- Contenitore delle Domande -->
+            <div id="questions-container" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Le schede delle domande verranno inserite qui -->
+            </div>
+
+            <!-- Riepilogo Punteggio -->
+            <div class="mt-8 bg-white p-6 rounded-xl shadow-lg flex flex-col md:flex-row justify-between items-center gap-4">
+                <div class="text-center md:text-left flex-1">
+                    <h3 class="text-2xl font-bold">Punteggio Totale Gruppo:</h3>
+                    <div id="total-score-display" class="text-4xl font-bold text-blue-700">0 / 100</div>
+                </div>
+                <div class="border-t md:border-t-0 md:border-l border-gray-200 px-4 md:pl-6 text-center md:text-right flex-1">
+                     <h3 class="text-2xl font-bold">Valutazione Finale (Individuale):</h3>
+                     <!-- CONTENITORE PER I VOTI SEPARATI -->
+                    <div id="final-grade-container" class="mt-2 text-lg font-semibold text-green-600">
+                        Voti: - / 10
+                    </div>
+                    <button id="calculate-grade-btn" class="mt-4 w-full bg-green-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-green-700 transition-all">
+                        Genera Voti
+                    </button>
+                    <!-- BOTTONE PDF (inizialmente nascosto) -->
+                    <button id="generate-pdf-btn" class="mt-2 w-full bg-indigo-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-indigo-700 transition-all hidden">
+                        Genera PDF Dettagliato
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ====================================================================== -->
+    <!-- CONTENITORE PER LA STAMPA PDF (Nascosto)                             -->
+    <!-- ====================================================================== -->
+    <div id="print-report-container" class="hidden">
+        <!-- Il report da stampare verrà iniettato qui da JavaScript -->
+    </div>
+
+
+    <!-- ====================================================================== -->
+    <!-- JAVASCRIPT (Logica dell'applicazione)                                  -->
+    <!-- ====================================================================== -->
+    <script>
+        // --- 1. DATI STATICI (Alunne e Argomenti) ---
+
+        // MODIFICATO: Struttura per contenere più classi
+        const classRosters = {
+            "1A": [
+                "ALESSI SOFIA", "ARNEMI GIULIA EMMA", "BARBONETTI SOFIA", "CASATI ANITA", 
+                "CHELARIU ANA GIULIA", "DE CILLIS SARA", "ELSIRI MARIAM REDA IBRAHIM ORBAN", 
+                "FABRIZIO MATILDE", "FACCHINETTI BEATRICE", "GIANNATTASIO MELISSA", 
+                "HAIDER DUA", "LA FAUCI SOFIA MARIA", "LAUDATO ANDREA", "LECCHINI CHIARA", 
+                "MARIGO ARIANNA SARA", "MECOZZI GIULIA", "MEREGALLI NOEMI", "NAVA CLAUDIA", 
+                "PIROZZOLO GIULIA", "RAVASI MATILDE", "RIGAMONTI MARTINA", "SALINITRO FRANCESCA"
+            ],
+            "1B": [
+                "BEKSHIU RIHANNA", "BELLONI SARA", "BENZI GIORGIA", "BOSEGGIA LIDIA", 
+                "BOTTAN ADHARA", "CARNELLI GINEVRA", "CHEEMA ADAN FATIMA", "CIOFFI KRISTEL SOFIA", 
+                "COLECCHIA ALICE", "COLICO ILARIA", "GHEZZI AGNESE", "GIOIA ALICE", 
+                "HERNANDEZ PEREZ JEIMY GRISELDA", "MANZONI AURORA", "NEGRI CHIARA", 
+                "NIASSE MARIAM", "RAFFAELE SARA", "RAHMANAJ CRISTEL", "STAGNO SARA ANNA", 
+                "TAGLIABUE GIADA", "TRIPODI MARTINA", "ZAPPINO AURORA"
+            ]
+        };
+
+        const topics = [
+            {
+                title: "1. I primi calcolatori",
+                content: `(ENIAC, pascalina, Babbage)`
+            },
+            {
+                title: "2. Evoluzione del computer",
+                content: `(Miniaturizzazione, ICT, multimedialità)`
+            },
+            {
+                title: "3. Il computer: hardware e software",
+                content: `(Input/Output, parte fisica e parte logica)`
+            },
+            {
+                title: "4. Tipi di computer",
+                content: `(Mainframe, Minicomputer, PC, Notebook, Tablet, Smartphone)`
+            },
+            {
+                title: "5. Componenti principali di un computer",
+                content: `(Architettura di von Neumann, CPU, RAM, ROM, Hard Disk, BUS, I/O, Scheda Madre)`
+            },
+            {
+                title: "6. Le porte",
+                content: `Permettono di collegare i BUS interni con i cavi delle periferiche esterne. Sono fessure sul telaio per connettori.`
+            },
+            {
+                title: "7. I bit",
+                content: `BIT (Binary digit): unità elementare (0 o 1). 1 = presenza segnale, 0 = assenza. Byte: gruppo di 8 bit.`
+            },
+            {
+                title: "8. Prestazioni di un computer",
+                content: `Fattori: Velocità di clock (MHz, GHz), Numero di core, Memoria cache (nella CPU), quantità di RAM, velocità Hard Disk.`
+            },
+            {
+                title: "9. Entriamo dentro il computer",
+                content: `Disposizione: Hard disk e lettori CD/DVD (fronte), alimentatore e ventola (posteriore), scheda madre (centro).`
+            },
+            {
+                title: "10. La scheda madre",
+                content: `Circuito stampato centrale. Contiene chipset, cache, BIOS. Si inseriscono: microprocessore, RAM, schede di espansione. Contiene BUS e porte.`
+            },
+            {
+                title: "11. La CPU",
+                content: `Central Processing Unit. Contiene: memoria cache e registri (velocissime), ALU (unità aritmetico-logica), CU (unità di controllo, coordina). Microprocessore = dispositivo fisico della CPU.`
+            },
+            {
+                title: "12. Le memorie",
+                content: `Volatile (dati persi allo spegnimento) vs Permanente. Centrale (interna, veloce, costosa): RAM (volatile, DRAM/SRAM, DDR), ROM (permanente, solo lettura, boot), Registri e Cache (nella CPU, velocissime). Di Massa (secondaria, lenta, capiente, permanente): Hard-disk, chiavette USB.`
+            },
+            {
+                title: "13. Bus",
+                content: `Cavi di collegamento. Data bus (scambio dati), Address bus (posizione dati), Control bus (gestione comunicazione).`
+            },
+            {
+                title: "14. Unità di misura dell'informazione",
+                content: `Bit (cifra binaria 0/1). Byte (8 bit). Multipli: Kilobyte (KB) = 1024 byte (informatico) vs 1000 (SI). Standard IEC: Kibibyte (KiB) = 1024 byte.`
+            },
+            // --- INIZIO ARGOMENTI AGGIUNTI ---
+            {
+                title: "15. La digitalizzazione (Immagini)",
+                content: `(Pixel, griglia, digitalizzazione)`
+            },
+            {
+                title: "16. La rappresentazione digitale del colore",
+                content: `(Immagini binarie, scala di grigi, pseudocolori, colori (24 bit))`
+            },
+            {
+                title: "17. Risoluzione e dimensione delle immagini",
+                content: `(Risoluzione (ppi/dpi), dimensione in pixel)`
+            },
+            {
+                title: "18. Modalità video",
+                content: `(Profondità di colore, RAM scheda video, combinazioni)`
+            },
+            {
+                title: "19. Compressione e formato delle immagini",
+                content: `(Compattazione, Lossless (GIF, PNG), Lossy (JPEG), Formati video (AVI, MOV, MPEG))`
+            },
+            {
+                title: "20. La digitalizzazione (Suono)",
+                content: `(Onda sonora, campionamento, frequenza di campionamento (Hertz))`
+            },
+            {
+                title: "21. I formati dei file audio",
+                content: `(WAV (PCM), MP3 (compressione percettiva), AAC (Apple))`
+            },
+            {
+                title: "22. Gestione dell'audio",
+                content: `(Podcast (iPod + broadcast), Streaming (pacchetti))`
+            },
+            {
+                title: "23. Le memorie di massa",
+                content: `(Permanenti, non volatili. Parametri: capacità, tempo di accesso, velocità di trasferimento)`
+            },
+            {
+                title: "24. Il disco fisso o hard disk",
+                content: `(Disco magnetico, accesso diretto, tracce, settori, testina, tempo di seek, tempo di latenza)`
+            },
+            {
+                title: "25. Dischi ottici",
+                content: `(Tecnologia laser. CD, DVD (layer), Blu-ray (laser blu). ROM, WORM, Erasable)`
+            },
+            {
+                title: "26. Memorie flash",
+                content: `(Permanenti, piccole. Smart card (SIM), Pen drive (USB), Dischi SSD)`
+            }
+            // --- FINE ARGOMENTI AGGIUNTI ---
+            // --- INIZIO NUOVI ARGOMENTI (Input/Output/Software) ---
+            ,
+            {
+                title: "27. Periferiche di input (Tastiera e Mouse)",
+                content: `(Tastiera QWERTY, tasti funzione, alfanumerici, editing. Tasti speciali: Shift, Caps Lock, Tab, Esc, Ctrl, Alt Gr. Mouse e Touchpad)`
+            },
+            {
+                title: "28. Altre periferiche di input",
+                content: `(Scanner, Penna ottica, Joystick, Lettore codici a barre/QR code, Fotocamera digitale, Webcam, Microfono)`
+            },
+            {
+                title: "29. Periferiche di output",
+                content: `(Monitor (pixel, risoluzione), Stampante (Laser vs Getto d'inchiostro), Stampanti 3D, Plotter, Casse acustiche/Cuffie)`
+            },
+            {
+                title: "30. Periferiche di Input/Output",
+                content: `(Periferiche I/O. Modem, LIM (Lavagna Interattiva Multimediale), Microfono+Cuffie, Touchscreen, Memorie di massa)`
+            },
+            {
+                title: "31. Tipi di Software e Sistemi Operativi",
+                content: `(Software di Base (BIOS, SO) vs Applicativo. Funzioni SO, Multitasking. Esempi: Windows, Linux (open source), macOS, Android)`
+            },
+            {
+                title: "32. Interfaccia Utente e Software Applicativi",
+                content: `(Interfaccia grafica (GUI) vs Riga di comando. Categorie Applicativi: Utility, Office automation, Aziendali, Sviluppo, Giochi. Suite (es. Microsoft Office))`
+            },
+            {
+                title: "33. Creazione e Installazione Software",
+                content: `(Fasi: Analisi, Progettazione (algoritmi), Programmazione, Testing (bug). Installazione: procedura automatica)`
+            }
+            // --- FINE NUOVI ARGOMENTI (Input/Output/Software) ---
+        ];
+
+        // --- 2. BANCA DELLE DOMANDE ---
+        // Punti: 10 punti a domanda
+        // AGGIUNTE RISPOSTE SUGGERITE (answer) A TUTTE LE DOMANDE APERTE
+        const questionBank = [
+            // Argomento 1
+            { topic: 1, type: "open", text: "Confronta l'ENIAC e la pascalina. Perché l'ENIAC è considerato un vero 'computer' e la pascalina no, nonostante entrambe facessero calcoli?", answer: "La pascalina (1642) era un calcolatore *meccanico* solo per addizioni. L'ENIAC (1943) era *elettronico*, *programmabile* (seppur manualmente) e *universale* (non limitato a un solo compito). La programmabilità e l'elettronica lo rendono un computer.", difficulty: 1 },
+            { topic: 1, type: "mc", text: "A chi è attribuita l'invenzione della 'pascalina'?", options: ["Charles Babbage", "Leonardo da Vinci", "Blaise Pascal", "Texas Instruments"], answer: "Blaise Pascal", difficulty: 1 },
+            { topic: 1, type: "fill", text: "Il primo computer interamente elettronico (1943), lungo 20 metri, si chiamava _____", answer: "ENIAC", difficulty: 1 },
+            { topic: 1, type: "mc", text: "Cosa ha reso possibile la creazione di computer più piccoli e potenti dopo il 1954?", options: ["L'uso del transistor su silicio", "L'invenzione dell'abaco", "L'uso per scopi militari", "La pascalina"], answer: "L'uso del transistor su silicio", difficulty: 1 },
+            // Argomento 2
+            { topic: 2, type: "open", text: "Il testo dice che l'uso dei computer è cambiato. Qual era lo scopo originale (dal verbo 'to compute') e qual è l'impiego più diffuso oggi?", answer: "Scopo originale: calcolo scientifico (to compute = contare, calcolare). Uso odierno: gestione dei dati e delle informazioni, e comunicazione (ICT).", difficulty: 1 },
+            { topic: 2, type: "mc", text: "Cosa significa l'acronimo ICT?", options: ["Internet Computer Transfer", "Information and Communication Technology", "Internal Computing Tool", "Interconnected Technology"], answer: "Information and Communication Technology", difficulty: 1 },
+            { topic: 2, type: "fill", text: "Le forme di comunicazione che usano più mezzi (testo, audio, video) si definiscono _____", answer: "Multimedialità", difficulty: 1 },
+            { topic: 2, type: "mc", text: "Quale fattore *non* è elencato tra quelli principali per il progresso dei computer?", options: ["Miniaturizzazione", "Riduzione prezzi", "Interfacce 'user friendly'", "Aumento del peso"], answer: "Aumento del peso", difficulty: 1 },
+            // Argomento 3
+            { topic: 3, type: "open", text: "Spiega la dipendenza reciproca tra hardware e software. Puoi fare un esempio di un hardware che è inutile senza un software specifico?", answer: "L'hardware (parte fisica) non fa nulla senza il software (istruzioni). Il software non può esistere senza un hardware su cui girare. Esempio: uno scanner (hardware) è inutile senza il suo *driver* (software) che dice al PC come interpretare i suoi dati.", difficulty: 1 },
+            { topic: 3, type: "mc", text: "Cosa si intende per 'Hardware'?", options: ["L'insieme di tutti i programmi", "Un tipo di computer portatile", "La parte fisica, elettronica e meccanica", "Il sistema operativo"], answer: "La parte fisica, elettronica e meccanica", difficulty: 1 },
+            { topic: 3, type: "fill", text: "L'insieme di tutti i programmi, dati e documenti che fanno funzionare il computer è il _____", answer: "Software (parte logica)", difficulty: 1 },
+            { topic: 3, type: "mc", text: "Cosa si intende per 'Software'?", options: ["L'insieme di programmi, dati e documenti", "La scheda madre", "Il monitor e la tastiera", "Il processore"], answer: "L'insieme di programmi, dati e documenti", difficulty: 1 },
+            // Argomento 4
+            { topic: 4, type: "open", text: "Confronta un 'Mainframe' e un 'Minicomputer'. Chi li usa e per quale scopo principale?", answer: "Mainframe: Grandi aziende/banche, gestione centralizzata di centinaia di terminali. Minicomputer: Piccole imprese, stesso ruolo centrale (server) ma per decine di computer.", difficulty: 1 },
+            { topic: 4, type: "mc", text: "Quale tipo di computer è spesso usato come 'server' nelle piccole imprese?", options: ["Smartphone", "Mainframe", "Minicomputer", "Tablet"], answer: "Minicomputer", difficulty: 1 },
+            { topic: 4, type: "fill", text: "I normali computer da casa o ufficio sono detti anche Personal Computer o _____", answer: "PC", difficulty: 1 },
+            { topic: 4, type: "mc", text: "Come vengono anche chiamati i computer portatili?", options: ["PC o Mainframe", "Tablet o Smartphone", "Minicomputer o Server", "Notebook o Laptop"], answer: "Notebook o Laptop", difficulty: 1 },
+            // Argomento 5
+            { topic: 5, type: "open", text: "Descrivi l'architettura di von Neumann. Quali sono i 3 componenti fondamentali (più il BUS) che la compongono e come comunicano?", answer: "È il modello su cui si basano i computer. I componenti sono: CPU (processore), Memoria Centrale (RAM) e Periferiche (I/O). Comunicano tra loro tramite i BUS (cavi multipli).", difficulty: 1 },
+            { topic: 5, type: "mc", text: "Come si chiama l'architettura su cui si basano quasi tutti gli elaboratori moderni?", options: ["Architettura di Babbage", "Architettura di von Neumann", "Architettura Pascal", "Architettura ENIAC"], answer: "Architettura di von Neumann", difficulty: 1 },
+            { topic: 5, type: "fill", text: "La memoria che conserva i dati solo quando il computer è acceso si chiama _____", answer: "RAM (Random Access Memory)", difficulty: 1 },
+            { topic: 5, type: "mc", text: "Quale componente è una memoria *permanente* di sola lettura con le istruzioni di avvio?", options: ["Hard Disk", "ROM", "RAM", "Scheda Madre"], answer: "ROM", difficulty: 1 },
+            // Argomento 6
+            { topic: 6, type: "open", text: "Qual è la funzione delle 'porte' in un computer, come descritto nel testo?", answer: "Permettono di collegare i BUS interni del computer con i cavi delle periferiche esterne (es. mouse, monitor, USB).", difficulty: 1 },
+            { topic: 6, type: "fill", text: "Le 'porte' collegano i _____ interni con i cavi delle periferiche esterne.", answer: "BUS", difficulty: 1 },
+            // Argomento 7
+            { topic: 7, type: "open", text: "Spiega la relazione tra 'bit' e 'byte'. Se ho un file da 3 byte, quanti bit sono?", answer: "Il BIT è l'unità elementare (0 o 1). Il BYTE è un gruppo di 8 bit. 3 byte sono 3 * 8 = 24 bit.", difficulty: 1 },
+            { topic: 7, type: "mc", text: "Un 'byte' è un gruppo di quanti bit?", options: ["2", "16", "8", "1024"], answer: "8", difficulty: 1 },
+            // Argomento 8
+            { topic: 8, type: "open", text: "Perché i produttori hanno iniziato a creare CPU 'multi-core' invece di aumentare solo la velocità di clock (frequenza)?", answer: "Perché aumentare la frequenza di clock (velocità) causava enormi problemi di surriscaldamento. I multi-core si suddividono il lavoro senza surriscaldarsi eccessivamente.", difficulty: 1 },
+            { topic: 8, type: "mc", text: "Un processore a 1,8 GHz quante operazioni esegue al secondo?", options: ["1,8 milioni", "500 milioni", "1,8 miliardi", "18 miliardi"], answer: "1,8 miliardi", difficulty: 1 },
+            // Argomento 9
+            { topic: 9, type: "fill", text: "Il grande circuito stampato che si trova al centro del computer e collega tutto si chiama _____", answer: "Scheda madre (motherboard)", difficulty: 1 },
+            { topic: 9, type: "mc", text: "Dove si trova di solito l'alimentatore con la ventola?", options: ["Nella parte anteriore", "Nella parte posteriore", "Al centro sulla scheda madre", "Sotto l'hard disk"], answer: "Nella parte posteriore", difficulty: 1 },
+            // Argomento 10
+            { topic: 10, type: "open", text: "Quali sono i 4 componenti principali che si inseriscono *sulla* scheda madre come elementi separati?", answer: "1. Microprocessore (CPU); 2. Memoria RAM; 3. Schede di espansione; 4. (Contiene anche) BUS e porte.", difficulty: 1 },
+            { topic: 10, type: "mc", text: "Come si chiama il circuito (o insieme di circuiti) sulla scheda madre che controlla le varie parti?", options: ["ALU", "Chipset", "BUS", "Alimentatore"], answer: "Chipset", difficulty: 1 },
+            // Argomento 11
+            { topic: 11, type: "fill", text: "L'unità che esegue le operazioni aritmetiche e i confronti logici si chiama _____", answer: "ALU (Arithmetic Logic Unit)", difficulty: 1 },
+            { topic: 11, type: "mc", text: "Cosa significa 'CU'?", options: ["Central Unit (o Controller)", "Computing Unit", "Cache Unit", "Component Unit"], answer: "Central Unit (o Controller)", difficulty: 1 },
+            // Argomento 12
+            { topic: 12, type: "open", text: "Perché un computer ha bisogno sia di memoria volatile (come la RAM) sia di memoria permanente (come l'Hard Disk)? Quali ruoli diversi svolgono?", answer: "Ha bisogno della RAM (volatile) perché è *velocissima* e serve alla CPU per i programmi *in esecuzione*. Ha bisogno dell'Hard Disk (permanente) perché è *capiente* e *non volatile*, serve per *conservare* i file e il SO quando il PC è spento.", difficulty: 1 },
+            { topic: 12, type: "mc", text: "Quale di queste è una memoria 'volatile'?", options: ["Hard-disk", "ROM", "Chiavetta USB", "RAM"], answer: "RAM", difficulty: 1 },
+            // Argomento 13
+            { topic: 13, type: "fill", text: "Il bus che fornisce informazioni sulla *posizione* (indirizzo) dei dati si chiama _____", answer: "Address bus (bus indirizzi)", difficulty: 1 },
+            { topic: 13, type: "mc", text: "Quale bus si occupa di trasportare i *dati* effettivi?", options: ["Address bus", "Control bus", "Data bus", "Main bus"], answer: "Data bus", difficulty: 1 },
+            // Argomento 14
+            { topic: 14, type: "open", text: "Perché, secondo il testo, usare 'Kilobyte' per 1024 byte non è formalmente corretto? Qual è il termine corretto definito dalla IEC?", answer: "Perché i prefissi del Sistema Internazionale (Kilo, Mega) significano 1000, 1.000.000. In informatica si usa la potenza di 2 (1024). Il termine corretto IEC per 1024 byte è Kibibyte (KiB).", difficulty: 1 },
+            { topic: 14, type: "mc", text: "Quanti byte ci sono in 1 Kilobyte (KB) secondo la convenzione informatica comune?", options: ["1000", "1024", "8", "100"], answer: "1024", difficulty: 1 },
+            // Argomento 15
+            { topic: 15, type: "fill", text: "Le immagini digitali sono suddivise in piccoli puntini colorati chiamati _____", answer: "Pixel (Picture Elements)", difficulty: 1 },
+            { topic: 15, "type": "mc", "text": "Come si chiama il processo di suddivisione di un'immagine in piccoli puntini colorati disposti a griglia?", "options": ["Digitalizzazione", "Compressione", "Streaming", "Campionamento"], "answer": "Digitalizzazione", difficulty: 1 },
+            // Argomento 16
+            { topic: 16, type: "open", text: "Spiega la differenza tra 'immagini binarie' e 'immagini in scala di grigio' in termini di bit usati e risultato visivo.", answer: "Binarie: 1 bit per pixel, può essere solo bianco o nero. Scala di grigio: da 2 a 8 bit per pixel, permette diverse sfumature (fino a 256) di grigio.", difficulty: 1 },
+            { topic: 16, type: "mc", text: "Quanti colori si possono codificare con 24 bit per pixel, secondo il testo?", options: ["256", "65536", "Oltre 16 milioni", "2 (bianco e nero)"], answer: "Oltre 16 milioni", difficulty: 1 },
+            // Argomento 17
+            { topic: 17, type: "fill", text: "La densità dei pixel in un'immagine si misura in 'ppi' o '_____' (punti per pollice).", answer: "dpi (dots per inch)", difficulty: 1 },
+            { topic: 17, type: "mc", text: "L'unità di misura 'ppi' sta per...", options: ["Pixel Per Inch", "Punti Per Immagine", "Process Per Inch", "Photoshop Per Immagine"], answer: "Pixel Per Inch", difficulty: 1 },
+            // Argomento 18
+            { topic: 18, type: "open", text: "Cos'è la 'profondità di colore' e da quale componente hardware dipende la possibilità di usarne una specifica ad alta risoluzione?", answer: "È il numero di colori diversi che un monitor può visualizzare (es. 16,8 milioni). Dipende dalla quantità di memoria RAM sulla scheda video.", difficulty: 1 },
+            { topic: 18, type: "mc", text: "Dove sono memorizzate le informazioni per realizzare l'immagine sullo schermo?", options: ["CPU", "Hard Disk", "Memoria RAM della scheda video", "ROM"], answer: "Memoria RAM della scheda video", difficulty: 1 },
+            // Argomento 19
+            { topic: 19, type: "open", text: "Vuoi inviare una foto a un amico su WhatsApp (priorità: velocità) e archiviare la stessa foto per un progetto di stampa (priorità: qualità). Useresti compressione 'lossy' or 'lossless' per ciascun caso? Motiva.", answer: "WhatsApp: Lossy (es. JPEG), perché riduce molto la dimensione e la velocità è più importante della qualità. Archiviazione/Stampa: Lossless (es. PNG/TIFF), perché non si deve perdere nessun dato per la massima qualità di stampa.", difficulty: 1 },
+            { topic: 19, type: "mc", text: "Quale formato 'lossless' (senza perdita) è menzionato nel testo?", options: ["JPEG", "MP3", "PNG", "AVI"], answer: "PNG", difficulty: 1 },
+            // Argomento 20
+            { topic: 20, type: "fill", text: "L'unità di misura della 'frequenza di campionamento' del suono è l'_____", answer: "Hertz (Hz)", difficulty: 1 },
+            { topic: 20, type: "mc", text: "Quanto più frequentemente un'onda sonora viene campionata...", options: ["...più spazio occupa", "...più precisa sarà la sua rappresentazione digitale", "...minore sarà la qualità", "...più veloce è il download"], answer: "...più precisa sarà la sua rappresentazione digitale", difficulty: 1 },
+            // Argomento 21
+            { topic: 21, type: "open", text: "Confronta i formati WAV e MP3. Perché WAV è poco adatto all'utilizzo in rete, secondo il testo?", answer: "WAV (usato nei CD) ha alta qualità ma crea file di notevoli dimensioni. MP3 usa un algoritmo di compressione 'percettiva' (lossy) che riduce notevolmente la dimensione, rendendolo adatto alla rete.", difficulty: 1 },
+            { topic: 21, type: "mc", text: "Quale formato audio si basa su un algoritmo di compressione che sfrutta la 'percezione umana del suono'?", options: ["WAV", "AAC", "PCM", "MP3"], answer: "MP3", difficulty: 1 },
+            // Argomento 22
+            { topic: 22, type: "fill", text: "Il metodo che permette di ascoltare un file audio/video *mentre* viene scaricato si chiama _____", answer: "Streaming", difficulty: 1 },
+            { topic: 22, type: "mc", text: "Il termine 'Podcast' deriva dalla fusione di quali due parole inglesi?", options: ["iPod e Broadcast", "Computer e Cast", "Audio e Pod", "Stream e Cast"], answer: "iPod e Broadcast", difficulty: 1 },
+            // Argomento 23
+            { topic: 23, type: "open", text: "Elenca i tre parametri fondamentali di una memoria di massa e le loro unità di misura.", answer: "1. Capacità (Gigabyte, GB). 2. Tempo di accesso (millisecondi, ms). 3. Velocità di trasferimento (MBps, megabyte al secondo).", difficulty: 1 },
+            { topic: 23, type: "mc", text: "Le memorie di massa sono 'non volatili'. Cosa significa?", options: ["Sono molto lente", "I dati non vengono persi allo spegnimento", "Hanno poca capacità", "Usano un laser"], answer: "I dati non vengono persi allo spegnimento", difficulty: 1 },
+            // Argomento 24
+            { topic: 24, type: "fill", text: "Il tempo necessario alla testina per spostarsi sulla traccia desiderata si chiama _____", answer: "Tempo di seek", difficulty: 1 },
+            { topic: 24, type: "mc", text: "Come si chiama il tempo necessario al disco per far giungere il settore desiderato sotto la testina?", options: ["Tempo di seek", "Tempo di latenza", "Tempo di accesso", "Velocità di trasferimento"], answer: "Tempo di latenza", difficulty: 1 },
+            // Argomento 25
+            { topic: 25, type: "open", text: "Qual è la differenza tecnologica (basata sul laser) tra un DVD e un Blu-ray Disc, e cosa comporta?", answer: "Il DVD usa un laser a luce rossa. Il Blu-ray usa un laser a luce blu, che permette di memorizzare dati con maggiore densità (e quindi molta più capacità) sullo stesso disco.", difficulty: 1 },
+            { topic: 25, type: "mc", text: "Come si chiama un disco ottico registrabile una sola volta?", options: ["ROM (Read Only Memory)", "WORM (Write Once Read Many)", "Erasable", "DVD"], answer: "WORM (Write Once Read Many)", difficulty: 1 },
+            // Argomento 26
+            { topic: 26, type: "fill", text: "I dischi moderni che usano memorie flash al posto dei dischi magnetici rotanti si chiamano Dischi _____", answer: "SSD (Solid State Drive)", difficulty: 1 },
+            { topic: 26, type: "mc", text: "Una 'smart card' con microchip è come un vero computer. Quale esempio di uso comune che richiede sicurezza viene fatto nel testo?", options: ["Schede SIM dei cellulari", "Badge per hotel", "Schede per biblioteche", "Pen drive"], answer: "Schede SIM dei cellulari", difficulty: 1 }
+            ,
+            // Argomento 27
+            { topic: 27, type: "open", text: "Spiega la differenza tra i tasti 'Shift' e 'Caps Lock' (Bloc Maiusc) e a cosa serve il tasto 'Alt Gr'.", answer: "Shift: scrive una singola lettera maiuscola (o il simbolo superiore) tenendolo premuto. Caps Lock: (se attivato) scrive TUTTO in maiuscolo. Alt Gr: serve per inserire il terzo carattere di un tasto (es. @, #, [).", difficulty: 1 },
+            { topic: 27, type: "mc", text: "Come si chiama il layout più diffuso per le tastiere, che prende il nome dalle prime sei lettere?", options: ["QWERTY", "AZERTY", "Tasti funzione", "Tastierino numerico"], answer: "QWERTY", difficulty: 1 },
+            // Argomento 28
+            { topic: 28, type: "fill", text: "Un codice bidimensionale (a matrice) che può contenere migliaia di caratteri ed è leggibile da smartphone si chiama _____", answer: "QR code", difficulty: 1 },
+            { topic: 28, type: "mc", text: "Quale periferica è utilizzata prevalentemente per i videogiochi ed è formata da una leva e pulsanti?", options: ["Penna ottica", "Scanner", "Joystick", "Webcam"], answer: "Joystick", difficulty: 1 },
+            // Argomento 29
+            { topic: 29, type: "open", text: "Confronta le stampanti laser e quelle a getto d'inchiostro in termini di velocità, qualità e costo, come descritto nel testo.", answer: "Laser: più veloci, qualità migliore, adatte a grossi volumi, ma più costose. Getto d'inchiostro: più lente, qualità inferiore, più economiche e più piccole.", difficulty: 1 },
+            { topic: 29, type: "mc", text: "Quale periferica di output viene utilizzata per il disegno tecnico su fogli di grande formato?", options: ["Stampante 3D", "Monitor", "Plotter", "Casse acustiche"], answer: "Plotter", difficulty: 1 },
+            // Argomento 30
+            { topic: 30, type: "fill", text: "Uno schermo che è sia periferica di input che di output, e si usa toccandolo, si chiama _____", answer: "Touchscreen", difficulty: 1 },
+            { topic: 30, type: "mc", text: "Come si chiama l'acronimo della lavagna interattiva multimediale?", options: ["LCD", "LED", "LIM", "HDMI"], answer: "LIM", difficulty: 1 },
+            // Argomento 31
+            { topic: 31, type: "open", text: "Qual è la differenza gerarchica tra software di base e software applicativo? Può un software applicativo funzionare senza uno di base?", answer: "Il software di base (es. Sistema Operativo) è fondamentale e gestisce l'hardware. Il software applicativo (es. Word) si appoggia a quello di base. Un applicativo NON può funzionare senza un SO.", difficulty: 1 },
+            { topic: 31, type: "mc", text: "Cosa significa 'multitasking' (o multiprogrammazione) in un sistema operativo?", options: ["Che è open source", "L'esecuzione contemporanea di più programmi", "Che usa un'interfaccia grafica", "Che gestisce solo la RAM"], answer: "L'esecuzione contemporanea di più programmi", difficulty: 1 },
+            // Argomento 32
+            { topic: 32, type: "fill", text: "Un'interfaccia utente che usa icone, finestre e il mouse si chiama _____ (o GUI).", answer: "Interfaccia grafica", difficulty: 1 },
+            { topic: 32, "type": "mc", "text": "Programmi come Word ed Excel fanno parte di quale categoria di applicativi?", "options": ["Utility di sistema", "Office automation", "Strumenti di sviluppo", "Giochi e svago"], "answer": "Office automation", difficulty: 1 },
+            // Argomento 33
+            { topic: 33, type: "open", text: "Elenca e descrivi brevemente le 4 fasi di realizzazione di un software.", answer: "1. Analisi (cosa fare, per chi). 2. Progettazione (logica, algoritmi). 3. Programmazione (scrittura del codice). 4. Testing (controllo e correzione errori/bug).", difficulty: 1 },
+            { topic: 33, type: "mc", text: "Come viene chiamato un errore scoperto during la fase di 'testing' di un programma?", options: ["Bug", "Algoritmo", "Analisi", "Installazione"], answer: "Bug", difficulty: 1 }
+            ,
+            // --- NUOVE DOMANDE "COMPLESSISSIME" (DIFFICULTY 2) CHE MIXANO GLI ARGOMENTI ---
+            { 
+                topic: "Mix (3, 12, 24, 32)", 
+                type: "open", 
+                text: "Immagina di usare un software di videoscrittura (come Word). Descrivi come questo programma (software) interagisce con (1) la Tastiera, (2) la RAM e (3) l'Hard Disk (hardware) dal momento in cui scrivi una frase al momento in cui salvi il file.", 
+                answer: "1. Tastiera (Input): premi i tasti, il segnale va alla CPU. 2. Software/RAM: Il software (Word), caricato nella RAM, interpreta i segnali e mostra i caratteri a schermo (dati tenuti in RAM). 3. Hard Disk (Salvataggio): Cliccando 'Salva', la CPU ordina di copiare i dati dalla RAM (volatile) all'Hard Disk (permanente).", 
+                difficulty: 2 
+            },
+            { 
+                topic: "Mix (16, 17, 19, 23)", 
+                type: "open", 
+                text: "Perché un'immagine ad alta risoluzione (Arg. 17) e 24 bit di colore (Arg. 16) richiede una compressione (Arg. 19) prima di essere inviata, e che impatto ha sulla capacità (Arg. 23) di una memoria di massa come una chiavetta USB?", 
+                answer: "Alta risoluzione = tanti pixel. 24 bit = 3 byte per pixel. Un'immagine 1000x1000 ha 1 milione di pixel * 3 byte = 3MB. La compressione (es. JPEG, lossy) riduce drasticamente questa dimensione, permettendo di salvarne molte di più sulla chiavetta USB (che ha una capacità fissa, es. 16GB).", 
+                difficulty: 2 
+            },
+            { 
+                topic: "Mix (8, 11, 31)", 
+                type: "open", 
+                text: "Un Sistema Operativo (Arg. 31) gestisce il 'multitasking'. Come pensi che utilizzi i 'core' multipli (Arg. 8) di una CPU (Arg. 11) per eseguire più programmi contemporaneamente in modo efficiente?", 
+                answer: "Il SO (software) 'assegna' i diversi programmi (processi) ai diversi core (hardware) disponibili. Invece di far fare tutto a un solo core velocissimo (che si surriscalda), divide il lavoro. Es: Core 1 gestisce l'antivirus, Core 2 gestisce il browser web, ecc. Questo migliora le prestazioni.", 
+                difficulty: 2 
+            },
+            { 
+                topic: "Mix (20, 21, 22)", 
+                type: "open", 
+                text: "Spiega il processo dallo 'streaming' (Arg. 22) di un file MP3 (Arg. 21) alla sua riproduzione. Come si collega questo al concetto di 'campionamento' (Arg. 20)?", 
+                answer: "Streaming: ricevi 'pacchetti' del file MP3. L'MP3 è un file *compresso* di un suono *campionato* (digitalizzato). Il tuo lettore (software) decomprime i pacchetti MP3 e ricostruisce l'onda sonora originale (basata sui campionamenti) per inviarla alle casse (output).", 
+                difficulty: 2 
+            },
+            { 
+                topic: "Mix (4, 27, 29, 30)", 
+                type: "open", 
+                text: "Confronta l'interazione utente di uno Smartphone (Arg. 4) e un PC desktop. Quali periferiche di Input (Arg. 27/28) e Output (Arg. 29) sostituisce un Touchscreen (Arg. 30)?", 
+                answer: "PC: Input = Tastiera + Mouse. Output = Monitor. Smartphone: Il Touchscreen (Arg. 30) unisce tutto. È l'Output (come il monitor) e l'Input (sostituisce il mouse con il tocco e la tastiera con quella virtuale).", 
+                difficulty: 2 
+            },
+            { 
+                topic: "Mix (12, 31, 33)", 
+                type: "open", 
+                text: "Quando accendi il PC, cosa succede prima? Il caricamento della RAM (Arg. 12) o l'avvio del Sistema Operativo (Arg. 31)? E dove entra in gioco la ROM (Arg. 12)?", 
+                answer: "1. Si attiva la ROM (permanente) che contiene le istruzioni di 'boot' (avvio). 2. Il 'boot' ordina di caricare il Sistema Operativo (che è sull'Hard Disk) trasferendolo nella RAM (volatile). 3. Il SO prende il controllo da lì.", 
+                difficulty: 2 
+            }
+        ];
+
+        // --- 3. RIFERIMENTI AL DOM ---
+        
+        // Pagine
+        const homePage = document.getElementById('home-page');
+        const quizPage = document.getElementById('quiz-page');
+        
+        // Elementi Home
+        const rosterList = document.getElementById('roster-list');
+        const topicsContainer = document.getElementById('topics-container');
+        const generatePairsBtn = document.getElementById('generate-pairs-btn');
+        const pairsContainer = document.getElementById('pairs-container');
+        const classSelect = document.getElementById('class-select'); // NUOVO
+
+        // Elementi Quiz
+        const quizPairTitle = document.getElementById('quiz-pair-title');
+        const timerDisplay = document.getElementById('timer-display');
+        const goHomeBtn = document.getElementById('go-home-btn');
+        const questionsContainer = document.getElementById('questions-container');
+        const totalScoreDisplay = document.getElementById('total-score-display');
+        const calculateGradeBtn = document.getElementById('calculate-grade-btn');
+        const finalGradeContainer = document.getElementById('final-grade-container'); // Modificato
+        const generatePdfBtn = document.getElementById('generate-pdf-btn'); // Nuovo
+
+        // Contenitore Stampa
+        const printReportContainer = document.getElementById('print-report-container');
+
+        // --- 4. STATO DELL'APPLICAZIONE ---
+        let timerInterval;
+        let currentPair = []; // Salva il gruppo corrente per il quiz
+        let currentQuestions = []; // Salva le domande correnti per il PDF
+
+        // --- 5. FUNZIONI ---
+
+        /**
+         * Utility: Mescola un array (Algoritmo di Fisher-Yates)
+         */
+        function shuffleArray(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex != 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        /**
+         * Inizializza l'elenco delle studentesse con le checkbox
+         * MODIFICATO: Ora legge la classe selezionata
+         */
+        function initRoster() {
+            const selectedClass = classSelect.value; // Legge (es. "1A" o "1B")
+            const studentNames = classRosters[selectedClass] || []; // Prende l'elenco giusto
+
+            rosterList.innerHTML = ''; // Pulisce la lista
+            
+            studentNames.sort().forEach(name => {
+                // Controllo specifico per Facchinetti Beatrice (come richiesto)
+                // Questo controllo ora si applica solo se "Prima A" è selezionata
+                const isBeatrice = name === "FACCHINETTI BEATRICE";
+                const labelClass = isBeatrice ? "font-semibold text-blue-700" : "text-gray-700";
+                
+                rosterList.innerHTML += `
+                    <label class="flex items-center space-x-3 p-2 rounded-lg hover:bg-gray-50 cursor-pointer">
+                        <input type="checkbox" name="student" value="${name}" class="form-checkbox h-5 w-5 text-blue-600 rounded border-gray-300 focus:ring-blue-500" checked>
+                        <span class="${labelClass}">${name}</span>
+                    </label>
+                `;
+            });
+        }
+
+        /**
+         * Inizializza gli argomenti come un accordion
+         */
+        function initTopics() {
+            topicsContainer.innerHTML = '';
+            topics.forEach((topic, index) => {
+                topicsContainer.innerHTML += `
+                    <div class="border rounded-lg overflow-hidden">
+                        <button class="w-full text-left p-4 bg-gray-50 hover:bg-gray-100 font-semibold flex justify-between items-center" onclick="toggleTopic(${index})">
+                            <span>${topic.title}</span>
+                            <svg class="w-4 h-4 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        </button>
+                        <div id="topic-content-${index}" class="accordion-content p-4 text-sm text-gray-600 bg-white">
+                            ${topic.content}
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        /**
+         * Apri/Chiudi accordion
+         */
+        window.toggleTopic = function(index) {
+            const content = document.getElementById(`topic-content-${index}`);
+            content.classList.toggle('open');
+            // Chiudi gli altri
+            topics.forEach((_, i) => {
+                if (i !== index) {
+                    document.getElementById(`topic-content-${i}`).classList.remove('open');
+                }
+            });
+        }
+
+        /**
+         * Genera le coppie e le visualizza (NUOVA LOGICA GRUPPI)
+         */
+        function generatePairs() {
+            // 1. Ottieni le studentesse presenti
+            const presentStudentsCheckboxes = document.querySelectorAll('input[name="student"]:checked');
+            let presentStudents = Array.from(presentStudentsCheckboxes).map(cb => cb.value);
+
+            // 2. Mescola le studentesse
+            presentStudents = shuffleArray(presentStudents);
+
+            // 3. Crea i gruppi (gestendo i numeri dispari)
+            const pairs = [];
+            
+            // Se il numero è dispari e ci sono 3 o più studenti,
+            // crea un gruppo da 3 per rendere il resto pari.
+            if (presentStudents.length % 2 !== 0 && presentStudents.length >= 3) {
+                pairs.push([presentStudents.pop(), presentStudents.pop(), presentStudents.pop()]);
+            }
+
+            // Crea coppie con gli studenti rimanenti
+            while (presentStudents.length >= 2) {
+                pairs.push([presentStudents.pop(), presentStudents.pop()]);
+            }
+            
+            // Se, dopo tutto questo, è rimasto 1 studente
+            if (presentStudents.length === 1) {
+                pairs.push([presentStudents.pop()]);
+            }
+
+            // 4. Visualizza i gruppi
+            pairsContainer.innerHTML = '';
+            if (pairs.length === 0) {
+                pairsContainer.innerHTML = '<p class="text-gray-500 italic">Nessuna studentessa selezionata.</p>';
+                return;
+            }
+
+            pairs.forEach((pair, index) => {
+                const pairName = pair.join(' & ');
+                const groupSize = pair.length;
+                let groupLabel = '';
+                
+                if (groupSize === 1) {
+                    groupLabel = 'Gruppo Singolo:';
+                } else if (groupSize === 3) {
+                    groupLabel = 'Gruppo da Tre:';
+                } else {
+                    groupLabel = 'Coppia:'; // Default per 2
+                }
+                
+                pairsContainer.innerHTML += `
+                    <div class="flex flex-col md:flex-row justify-between items-center bg-gray-50 p-4 rounded-lg border">
+                        <span class="font-semibold text-lg text-gray-800">
+                            ${groupLabel} ${pairName}
+                        </span>
+                        <button 
+                            class="mt-2 md:mt-0 bg-green-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-green-700 transition-all text-sm"
+                            onclick="startQuiz(['${pair.join("','")}'])">
+                            Avvia Quiz &rarr;
+                        </button>
+                    </div>
+                `;
+            });
+        }
+
+        /**
+         * Avvia la pagina del quiz per una coppia
+         */
+        window.startQuiz = function(pair) {
+            currentPair = pair; // Salva il gruppo corrente
+            
+            // 1. Mostra la pagina quiz e nascondi la home
+            homePage.classList.add('hidden');
+            quizPage.classList.remove('hidden');
+            window.scrollTo(0, 0);
+
+            // 2. Imposta il titolo
+            quizPairTitle.textContent = `Quiz per: ${pair.join(' & ')}`;
+
+            // 3. Genera e visualizza le domande
+            generateQuizQuestions();
+
+            // 4. Avvia il timer (5 minuti = 300 secondi)
+            startTimer(300);
+        }
+
+        /**
+         * Genera 10 domande casuali e le visualizza
+         */
+        function generateQuizQuestions() {
+            questionsContainer.innerHTML = '';
+            totalScoreDisplay.textContent = '0 / 100';
+            finalGradeContainer.innerHTML = 'Voti: - / 10';
+            generatePdfBtn.classList.add('hidden'); // Nasconde il bottone PDF all'avvio
+
+            const numStudents = currentPair.length;
+
+            // --- NUOVA LOGICA DI BILANCIAMENTO (CON DIFFICOLTÀ) ---
+            // 1. Separa le domande per tipo E difficoltà
+            const allMC = shuffleArray(questionBank.filter(q => q.type === 'mc' && q.difficulty === 1));
+            const allFill = shuffleArray(questionBank.filter(q => q.type === 'fill' && q.difficulty === 1));
+            const allOpenComplex = shuffleArray(questionBank.filter(q => q.type === 'open' && q.difficulty === 1));
+            const allOpenVeryComplex = shuffleArray(questionBank.filter(q => q.type === 'open' && q.difficulty === 2));
+
+            // 2. Prendi un numero bilanciato (3 MC, 3 Fill, 2 Open Complex, 2 Open Very Complex)
+            const questionsMC = allMC.slice(0, 3);
+            const questionsFill = allFill.slice(0, 3);
+            const questionsOpen = allOpenComplex.slice(0, 2);
+            const questionsVeryComplex = allOpenVeryComplex.slice(0, 2);
+
+            // 3. Unisci e mescola il pool finale di 10 domande
+            currentQuestions = shuffleArray([...questionsMC, ...questionsFill, ...questionsOpen, ...questionsVeryComplex]);
+            // --- FINE NUOVA LOGICA ---
+            
+            currentQuestions.forEach((q, index) => {
+                const isMC = q.type === 'mc';
+                const isFill = q.type === 'fill';
+                const isOpen = q.type === 'open';
+
+                let contentHtml = '';
+                
+                // Input Punteggio Nascosto (comune a entrambi)
+                const hiddenScoreInput = `<input type="number" id="score-${index}" class="quiz-score-input hidden" value="0">`;
+
+                if (isMC) {
+                    // --- Logica per Domande a Scelta Multipla (MC) ---
+                    let optionsHtml = '<div class="flex flex-col space-y-2 mt-3">';
+                    const shuffledOptions = shuffleArray([...q.options]);
+                    
+                    shuffledOptions.forEach(opt => {
+                        optionsHtml += `
+                            <button 
+                                class="w-full text-left p-3 bg-gray-200 rounded-lg hover:bg-gray-300 transition-all"
+                                onclick='verifyMCAnswer(this, ${index}, "${q.answer}")'
+                                data-answer="${opt}">
+                                ${opt}
+                            </button>
+                        `;
+                    });
+                    optionsHtml += '</div>';
+                    
+                    contentHtml = `
+                        <p class="text-gray-800 leading-relaxed">${q.text}</p>
+                        ${optionsHtml}
+                        <div class="mt-4 pt-4 border-t">
+                            <span id="status-${index}" class="text-sm font-semibold">Risposta: -</span>
+                        </div>
+                    `;
+                } else { 
+                    // --- Logica Unificata per Domande Aperte (Open) e A Completamento (Fill) ---
+                    // Entrambe usano la griglia 0/5/10 e "Mostra Risposta"
+                    
+                    // Evidenzia il campo da riempire
+                    const questionText = q.text.replace(/_____/g, '<span class="font-bold text-blue-700">__________</span>');
+
+                    contentHtml = `
+                        <p class="text-gray-800 leading-relaxed">${questionText}</p>
+                        
+                        <!-- Bottone per mostrare la risposta -->
+                        <button class="text-xs text-blue-600 hover:underline mt-2" onclick="toggleAnswer(${index})">
+                            Mostra/Nascondi Risposta Suggerita
+                        </button>
+                        
+                        <!-- Risposta suggerita (nascosta) -->
+                        <div id="answer-${index}" class="hidden mt-2 p-3 bg-yellow-100 border border-yellow-200 rounded-lg text-sm text-yellow-800">
+                            <strong>Risposta attesa:</strong> ${q.answer}
+                        </div>
+
+                        <div class="mt-4 pt-4 border-t space-y-2">
+                            <label class="font-semibold text-gray-700 block mb-2">Valutazione:</label>
+                            <label class="flex items-center space-x-2 p-2 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                <input type="radio" name="score-${index}" value="0" onchange="setOpenScore(${index}, 0)" class="form-radio h-4 w-4 text-blue-600" checked>
+                                <span>0 punti (Assente / Sbagliata)</span>
+                            </label>
+                            <label class="flex items-center space-x-2 p-2 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                <input type="radio" name="score-${index}" value="5" onchange="setOpenScore(${index}, 5)" class="form-radio h-4 w-4 text-blue-600">
+                                <span>5 punti (Parziale / Incompleta)</span>
+                            </label>
+                            <label class="flex items-center space-x-2 p-2 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                <input type="radio" name="score-${index}" value="10" onchange="setOpenScore(${index}, 10)" class="form-radio h-4 w-4 text-blue-600">
+                                <span>10 punti (Completa / Corretta)</span>
+                            </label>
+                        </div>
+                    `;
+                }
+
+                // Assegna le domande in base al numero di studenti
+                let studentLabel = "Alunna 1";
+                let labelColor = "bg-blue-100 text-blue-800";
+
+                if (numStudents === 1) {
+                    studentLabel = "Alunna 1";
+                    labelColor = "bg-blue-100 text-blue-800";
+                } else if (numStudents === 2) {
+                    if (index >= 5) {
+                        studentLabel = "Alunna 2";
+                        labelColor = "bg-purple-100 text-purple-800";
+                    }
+                } else if (numStudents === 3) {
+                    if (index >= 4 && index < 7) {
+                        studentLabel = "Alunna 2";
+                        labelColor = "bg-purple-100 text-purple-800";
+                    } else if (index >= 7) {
+                        studentLabel = "Alunna 3";
+                        labelColor = "bg-green-100 text-green-800";
+                    }
+                }
+
+                // --- NUOVO: Etichetta tipo domanda ---
+                let questionTypeLabel = '';
+                if (isMC) questionTypeLabel = '(Scelta Multipla)';
+                if (isOpen) questionTypeLabel = '(Aperta)';
+                if (isFill) questionTypeLabel = '(A Completamento)';
+                // --- FINE NUOVO ---
+                
+                // --- NUOVO: Etichetta difficoltà ---
+                let difficultyLabel = '';
+                let difficultyColor = '';
+                if (q.difficulty === 1) {
+                    difficultyLabel = 'Facile/Media';
+                    difficultyColor = 'bg-green-100 text-green-800';
+                } else if (q.difficulty === 2) {
+                    difficultyLabel = 'Complessa (Mix)';
+                    difficultyColor = 'bg-red-100 text-red-800';
+                }
+                // --- FINE NUOVO ---
+
+
+                questionsContainer.innerHTML += `
+                    <div class="bg-white p-5 rounded-xl shadow-md border border-gray-200" 
+                         data-student-owner="${studentLabel}" 
+                         data-question-index="${index}">
+                        
+                        <div class="flex justify-between items-center mb-3">
+                            <h4 class="text-lg font-semibold">Domanda ${index + 1}</h4>
+                            <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${labelColor}">${studentLabel}</span>
+                        </div>
+                        
+                        <!-- MODIFICATO: Aggiunta etichetta difficoltà -->
+                        <div class="flex flex-wrap gap-2 items-center mb-3">
+                            <span class="text-sm text-gray-500">Argomento: ${q.topic} ${questionTypeLabel}</span>
+                            <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${difficultyColor}">${difficultyLabel}</span>
+                        </div>
+                        
+                        ${contentHtml}
+                        ${hiddenScoreInput}
+                        
+                    </div>
+                `;
+            });
+        }
+
+        /**
+         * Mostra/Nasconde la risposta suggerita per le domande aperte
+         */
+        window.toggleAnswer = function(index) {
+            const answerEl = document.getElementById(`answer-${index}`);
+            answerEl.classList.toggle('hidden');
+        }
+
+        /**
+         * Funzione helper per la griglia delle domande aperte
+         */
+        window.setOpenScore = function(index, value) {
+            document.getElementById(`score-${index}`).value = value;
+            updateTotalScore();
+        }
+
+        /**
+         * Funzione per verificare la risposta MC
+         */
+        window.verifyMCAnswer = function(buttonEl, index, correctAnswer) {
+            const selectedAnswer = buttonEl.dataset.answer;
+            const statusEl = document.getElementById(`status-${index}`);
+            const scoreInput = document.getElementById(`score-${index}`);
+            
+            // Disabilita tutti i pulsanti in questo gruppo
+            const buttonGroup = buttonEl.parentElement.querySelectorAll('button');
+            buttonGroup.forEach(btn => {
+                btn.disabled = true;
+                btn.classList.add('opacity-50', 'cursor-not-allowed');
+                btn.classList.remove('bg-gray-200', 'hover:bg-gray-300');
+            });
+
+            if (selectedAnswer === correctAnswer) {
+                statusEl.textContent = "Corretta!";
+                statusEl.className = "text-sm font-semibold text-green-600";
+                buttonEl.classList.add('bg-green-500', 'text-white');
+                scoreInput.value = 10;
+            } else {
+                statusEl.textContent = `Sbagliata!`;
+                statusEl.className = "text-sm font-semibold text-red-600";
+                buttonEl.classList.add('bg-red-500', 'text-white');
+                scoreInput.value = 0;
+                
+                // Evidenzia quella corretta
+                buttonGroup.forEach(btn => {
+                    if (btn.dataset.answer === correctAnswer) {
+                        btn.classList.remove('opacity-50');
+                        btn.classList.add('bg-green-500', 'text-white');
+                    }
+                });
+            }
+            updateTotalScore();
+        }
+
+
+        /**
+         * Aggiorna il punteggio totale
+         */
+        window.updateTotalScore = function() {
+            const scoreInputs = document.querySelectorAll('.quiz-score-input');
+            let totalScore = 0;
+            scoreInputs.forEach(input => {
+                totalScore += parseInt(input.value, 10) || 0;
+            });
+            totalScoreDisplay.textContent = `${totalScore} / 100`;
+            // Resetta i voti finali se il punteggio cambia
+            finalGradeContainer.innerHTML = 'Voti: - / 10';
+            generatePdfBtn.classList.add('hidden'); // Nasconde PDF se si cambia punteggio
+        }
+
+        /**
+         * Calcola e mostra i VOTI FINALI INDIVIDUALI
+         */
+        function calculateFinalGrade() {
+            const scores = {};
+            const counts = {};
+
+            // 1. Raccoglie i punteggi e il numero di domande per ogni alunna
+            const questionCards = document.querySelectorAll('#questions-container > div');
+            questionCards.forEach(card => {
+                const student = card.dataset.studentOwner; // "Alunna 1", "Alunna 2", ...
+                const index = card.dataset.questionIndex;
+                const score = parseInt(document.getElementById(`score-${index}`).value, 10) || 0;
+
+                if (!scores[student]) {
+                    scores[student] = 0;
+                    counts[student] = 0;
+                }
+                scores[student] += score;
+                counts[student] += 1;
+            });
+
+            // 2. Calcola e visualizza i voti
+            finalGradeContainer.innerHTML = ''; // Pulisce il contenitore
+
+            // Ottiene i nomi effettivi in ordine
+            let studentNames = {};
+            if (currentPair.length >= 1) studentNames["Alunna 1"] = currentPair[0];
+            if (currentPair.length >= 2) studentNames["Alunna 2"] = currentPair[1];
+            if (currentPair.length >= 3) studentNames["Alunna 3"] = currentPair[2];
+
+            Object.keys(scores).forEach((studentLabel, idx) => { // "Alunna 1", ...
+                const studentName = studentNames[studentLabel] || '';
+                const totalScore = scores[studentLabel];
+                const questionCount = counts[studentLabel];
+                const maxScore = questionCount * 10; // es. 5 domande = 50 punti
+                
+                // Calcola il voto in decimi
+                // (punti_ottenuti / punti_massimi_possibili) * 10
+                const gradeInTen = (totalScore / maxScore) * 10;
+
+                finalGradeContainer.innerHTML += `
+                    <p class="mb-1">
+                        <strong>${studentLabel} (${studentName}):</strong> 
+                        <span class="text-2xl">${gradeInTen.toFixed(1)} / 10</span> 
+                        <span class="text-sm">(Punti: ${totalScore} / ${maxScore})</span>
+                    </p>
+                `;
+            });
+            
+            // Mostra il pulsante PDF
+            generatePdfBtn.classList.remove('hidden');
+        }
+
+        /**
+         * Prepara il report per la stampa e chiama window.print()
+         */
+        function generatePDF() {
+            // 1. Raccoglie i dati (nomi, voti, domande)
+            const groupName = currentPair.join(' & ');
+            const finalGradesHtml = finalGradeContainer.innerHTML;
+            
+            let questionsHtmlTable = `
+                <table cellpadding="8" cellspacing="0" style="width:100%; border-collapse: collapse; font-size: 12px;">
+                    <thead>
+                        <tr style="background-color: #f4f4f4;">
+                            <th style="border: 1px solid #ddd; padding: 8px;">#</th>
+                            <th style="border: 1px solid #ddd; padding: 8px;">Alunna</th>
+                            <th style="border: 1px solid #ddd; padding: 8px;">Domanda</th>
+                            <th style="border: 1px solid #ddd; padding: 8px;">Punteggio</th>
+                            <th style="border: 1px solid #ddd; padding: 8px;">Risposta Corretta / Attesa</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            // Ottiene i nomi effettivi in ordine
+            let studentNames = {};
+            if (currentPair.length >= 1) studentNames["Alunna 1"] = currentPair[0];
+            if (currentPair.length >= 2) studentNames["Alunna 2"] = currentPair[1];
+            if (currentPair.length >= 3) studentNames["Alunna 3"] = currentPair[2];
+
+            const questionCards = document.querySelectorAll('#questions-container > div');
+            questionCards.forEach(card => {
+                const index = parseInt(card.dataset.questionIndex, 10);
+                const studentLabel = card.dataset.studentOwner; // "Alunna 1"
+                const studentName = studentNames[studentLabel] || studentLabel;
+                
+                const question = currentQuestions[index]; // Prende la domanda dall'array salvato
+                const score = document.getElementById(`score-${index}`).value;
+                
+                let answerText = '';
+                if (question.type === 'mc') {
+                    answerText = `(MC) ${question.answer}`;
+                } else {
+                    // Unificato per "open" e "fill"
+                    answerText = `(${question.type === 'open' ? 'Aperta' : 'Complet.'}) ${question.answer}`;
+                }
+
+                questionsHtmlTable += `
+                    <tr>
+                        <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">${index + 1}</td>
+                        <td style="border: 1px solid #ddd; padding: 8px;">${studentName}</td>
+                        <td style="border: 1px solid #ddd; padding: 8px;">${question.text}</td>
+                        <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">${score} / 10</td>
+                        <td style="border: 1px solid #ddd; padding: 8px;">${answerText}</td>
+                    </tr>
+                `;
+            });
+            questionsHtmlTable += `</tbody></table>`;
+
+            // 2. Costruisce l'HTML per il report
+            const reportHtml = `
+                <div id="print-report" style="margin: 20px; padding: 20px; border: 1px solid #ccc; border-radius: 8px; font-family: 'Inter', sans-serif;">
+                    <h1 style="font-size: 24px; font-weight: 700; color: #333; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 20px;">
+                        Report Interrogazione
+                    </h1>
+                    <h2 style="font-size: 18px; font-weight: 600; margin-top: 20px; margin-bottom: 10px;">Gruppo: ${groupName}</h2>
+                    <p style="font-size: 14px; margin-bottom: 5px;">Data: ${new Date().toLocaleDateString('it-IT')}</p>
+                    
+                    <h2 style="font-size: 18px; font-weight: 600; margin-top: 20px; margin-bottom: 10px;">Voti Finali Individuali</h2>
+                    <div style="font-size: 14px; margin-bottom: 20px;">${finalGradesHtml}</div>
+                    
+                    <h2 style="font-size: 18px; font-weight: 600; margin-top: 20px; margin-bottom: 10px;">Griglia Dettagliata Valutazione</h2>
+                    ${questionsHtmlTable}
+                </div>
+            `;
+
+            // 3. Inserisce l'HTML nel contenitore e chiama la stampa
+            printReportContainer.innerHTML = reportHtml;
+            window.print();
+            
+            // 4. (Opzionale) Pulisce dopo la stampa
+            setTimeout(() => {
+                printReportContainer.innerHTML = '';
+            }, 1000);
+        }
+
+        /**
+         * Avvia il timer
+         */
+        function startTimer(duration) {
+            clearInterval(timerInterval); // Pulisce timer precedenti
+            let timer = duration;
+            timerInterval = setInterval(() => {
+                let minutes = parseInt(timer / 60, 10);
+                let seconds = parseInt(timer % 60, 10);
+
+                minutes = minutes < 10 ? "0" + minutes : minutes;
+                seconds = seconds < 10 ? "0" + seconds : seconds;
+
+                timerDisplay.textContent = minutes + ":" + seconds;
+                
+                // Cambia colore quando scende sotto 1 minuto
+                if (timer < 60) {
+                    timerDisplay.classList.remove('text-red-600');
+                    timerDisplay.classList.add('text-yellow-500');
+                } else {
+                    timerDisplay.classList.add('text-red-600');
+                    timerDisplay.classList.remove('text-yellow-500');
+                }
+
+                if (--timer < 0) {
+                    clearInterval(timerInterval);
+                    timerDisplay.textContent = "00:00";
+                    timerDisplay.classList.remove('text-yellow-500');
+                    timerDisplay.classList.add('text-red-600');
+                    // Potresti aggiungere un avviso di fine tempo
+                }
+            }, 1000);
+        }
+
+        /**
+         * Torna alla home page e resetta il quiz
+         */
+        function goHome() {
+            clearInterval(timerInterval); // Ferma il timer
+            quizPage.classList.add('hidden');
+            homePage.classList.remove('hidden');
+            currentPair = []; // Resetta il gruppo corrente
+            currentQuestions = []; // Resetta le domande
+        }
+
+
+        // --- 6. EVENT LISTENERS ---
+        
+        // Inizializza al caricamento della pagina
+        document.addEventListener('DOMContentLoaded', () => {
+            initRoster();
+            initTopics();
+        });
+
+        // NUOVO: Event listener per il cambio classe
+        classSelect.addEventListener('change', initRoster);
+
+        // Bottone per generare le coppie
+        generatePairsBtn.addEventListener('click', generatePairs);
+
+        // Bottone per tornare alla home
+        goHomeBtn.addEventListener('click', goHome);
+
+        // Bottone per calcolare i voti finali
+        calculateGradeBtn.addEventListener('click', calculateFinalGrade);
+
+        // Bottone per generare il PDF
+        generatePdfBtn.addEventListener('click', generatePDF);
+
+    </script>
+</body>
+</html>
